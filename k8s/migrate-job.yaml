@@ -1,0 +1,19 @@
+# Se ejecuta una vez por versión, antes de actualizar el Deployment.
+# No va dentro del Deployment: con varias réplicas, todas migrarían a la vez.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ordenes-api-migrate
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/USUARIO/ordenes-api:1.0.0
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          envFrom:
+            - configMapRef: {name: ordenes-api}
+            - secretRef: {name: ordenes-api}

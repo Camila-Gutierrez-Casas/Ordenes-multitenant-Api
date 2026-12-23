@@ -1,0 +1,47 @@
+{
+  "tenants": [
+    {
+      "slug": "andina",
+      "name": "Comercial Andina",
+      "users": ["ana"],
+      "products": [
+        {"sku": "TEC-001", "name": "Teclado mecánico", "price": "189900.00", "stock": 25},
+        {"sku": "MOU-001", "name": "Mouse inalámbrico", "price": "74900.00", "stock": 40},
+        {"sku": "MON-024", "name": "Monitor 24 pulgadas", "price": "649900.00", "stock": 8}
+      ],
+      "orders": [
+        {
+          "number": "OC-1001",
+          "customer_name": "Papelería El Punto",
+          "customer_email": "compras@elpunto.example",
+          "items": [{"sku": "TEC-001", "quantity": 2}, {"sku": "MOU-001", "quantity": 2}],
+          "delivery": {"address": "Calle 10 # 5-20, Bogotá", "scheduled_date": "2027-01-15"}
+        },
+        {
+          "number": "OC-1002",
+          "customer_name": "Estudio Norte",
+          "customer_email": "admin@estudionorte.example",
+          "items": [{"sku": "MON-024", "quantity": 1}]
+        }
+      ]
+    },
+    {
+      "slug": "caribe",
+      "name": "Distribuidora Caribe",
+      "users": ["carlos"],
+      "products": [
+        {"sku": "TEC-001", "name": "Teclado compacto", "price": "99900.00", "stock": 12},
+        {"sku": "SIL-010", "name": "Silla ergonómica", "price": "529900.00", "stock": 5}
+      ],
+      "orders": [
+        {
+          "number": "OC-1001",
+          "customer_name": "Hotel Brisa",
+          "customer_email": "compras@hotelbrisa.example",
+          "confirmed": true,
+          "items": [{"sku": "SIL-010", "quantity": 3}]
+        }
+      ]
+    }
+  ]
+}

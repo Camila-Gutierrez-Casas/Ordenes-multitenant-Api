@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ordenes-api
+data:
+  ALLOWED_HOSTS: api.example.com
+  POSTGRES_HOST: postgres.example.internal
+  POSTGRES_DB: orders
+---
+# EJEMPLO: no subas valores reales a Git. En producción usa un gestor de secretos.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ordenes-api
+stringData:
+  SECRET_KEY: REEMPLAZAR
+  POSTGRES_USER: REEMPLAZAR
+  POSTGRES_PASSWORD: REEMPLAZAR
+  MONGO_URI: REEMPLAZAR

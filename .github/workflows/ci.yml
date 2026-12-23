@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    # Mismos motores, puertos y credenciales de prueba que docker-compose.
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_DB: orders, POSTGRES_USER: orders, POSTGRES_PASSWORD: orders-local}
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U orders" --health-interval 5s --health-retries 10
+      mongo:
+        image: mongo:8
+        env: {MONGO_INITDB_ROOT_USERNAME: audit, MONGO_INITDB_ROOT_PASSWORD: audit-local}
+        ports: ["27018:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping: 1}).ok'"
+          --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements-dev.txt
+      - name: Comprobar que no faltan migraciones
+        run: python manage.py makemigrations --check --dry-run
+        env: {DJANGO_SETTINGS_MODULE: config.settings_test}
+      - run: pytest
+
+  docker:
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t ordenes-api:${{ github.sha }} .
