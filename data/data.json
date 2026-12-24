@@ -1,47 +1,290 @@
-{
-  "tenants": [
-    {
-      "slug": "andina",
-      "name": "Comercial Andina",
-      "users": ["ana"],
-      "products": [
-        {"sku": "TEC-001", "name": "Teclado mecánico", "price": "189900.00", "stock": 25},
-        {"sku": "MOU-001", "name": "Mouse inalámbrico", "price": "74900.00", "stock": 40},
-        {"sku": "MON-024", "name": "Monitor 24 pulgadas", "price": "649900.00", "stock": 8}
-      ],
-      "orders": [
-        {
-          "number": "OC-1001",
-          "customer_name": "Papelería El Punto",
-          "customer_email": "compras@elpunto.example",
-          "items": [{"sku": "TEC-001", "quantity": 2}, {"sku": "MOU-001", "quantity": 2}],
-          "delivery": {"address": "Calle 10 # 5-20, Bogotá", "scheduled_date": "2027-01-15"}
-        },
-        {
-          "number": "OC-1002",
-          "customer_name": "Estudio Norte",
-          "customer_email": "admin@estudionorte.example",
-          "items": [{"sku": "MON-024", "quantity": 1}]
-        }
-      ]
-    },
-    {
-      "slug": "caribe",
-      "name": "Distribuidora Caribe",
-      "users": ["carlos"],
-      "products": [
-        {"sku": "TEC-001", "name": "Teclado compacto", "price": "99900.00", "stock": 12},
-        {"sku": "SIL-010", "name": "Silla ergonómica", "price": "529900.00", "stock": 5}
-      ],
-      "orders": [
-        {
-          "number": "OC-1001",
-          "customer_name": "Hotel Brisa",
-          "customer_email": "compras@hotelbrisa.example",
-          "confirmed": true,
-          "items": [{"sku": "SIL-010", "quantity": 3}]
-        }
-      ]
-    }
-  ]
+﻿{
+    "tenants":  [
+                    {
+                        "id":  "tenant_a",
+                        "name":  "Company A"
+                    },
+                    {
+                        "id":  "tenant_b",
+                        "name":  "Company B"
+                    },
+                    {
+                        "id":  "tenant_c",
+                        "name":  "Company C"
+                    }
+                ],
+    "products":  [
+                     {
+                         "id":  1,
+                         "tenant_id":  "tenant_a",
+                         "name":  "Laptop Pro 14",
+                         "sku":  "LP14-A",
+                         "price":  4500000,
+                         "stock":  10
+                     },
+                     {
+                         "id":  2,
+                         "tenant_id":  "tenant_a",
+                         "name":  "Mouse Inalambrico",
+                         "sku":  "MI-A",
+                         "price":  80000,
+                         "stock":  50
+                     },
+                     {
+                         "id":  3,
+                         "tenant_id":  "tenant_a",
+                         "name":  "Teclado Mecanico",
+                         "sku":  "TM-A",
+                         "price":  250000,
+                         "stock":  30
+                     },
+                     {
+                         "id":  4,
+                         "tenant_id":  "tenant_b",
+                         "name":  "Monitor 27",
+                         "sku":  "M27-B",
+                         "price":  1200000,
+                         "stock":  20
+                     },
+                     {
+                         "id":  5,
+                         "tenant_id":  "tenant_b",
+                         "name":  "Docking Station",
+                         "sku":  "DS-B",
+                         "price":  600000,
+                         "stock":  15
+                     },
+                     {
+                         "id":  6,
+                         "tenant_id":  "tenant_b",
+                         "name":  "Webcam HD",
+                         "sku":  "WH-B",
+                         "price":  300000,
+                         "stock":  25
+                     },
+                     {
+                         "id":  7,
+                         "tenant_id":  "tenant_c",
+                         "name":  "Servidor Rack",
+                         "sku":  "SR-C",
+                         "price":  15000000,
+                         "stock":  5
+                     },
+                     {
+                         "id":  8,
+                         "tenant_id":  "tenant_c",
+                         "name":  "Disco SSD 1TB",
+                         "sku":  "SSD1-C",
+                         "price":  500000,
+                         "stock":  40
+                     },
+                     {
+                         "id":  9,
+                         "tenant_id":  "tenant_c",
+                         "name":  "Router Empresarial",
+                         "sku":  "RE-C",
+                         "price":  900000,
+                         "stock":  12
+                     }
+                 ],
+    "customers":  [
+                      {
+                          "id":  1,
+                          "tenant_id":  "tenant_a",
+                          "name":  "Juan Perez",
+                          "email":  "juan@example.com"
+                      },
+                      {
+                          "id":  2,
+                          "tenant_id":  "tenant_a",
+                          "name":  "Ana Torres",
+                          "email":  "ana@example.com"
+                      },
+                      {
+                          "id":  3,
+                          "tenant_id":  "tenant_b",
+                          "name":  "Maria Gomez",
+                          "email":  "maria@example.com"
+                      },
+                      {
+                          "id":  4,
+                          "tenant_id":  "tenant_b",
+                          "name":  "Carlos Ruiz",
+                          "email":  "carlos@example.com"
+                      },
+                      {
+                          "id":  5,
+                          "tenant_id":  "tenant_c",
+                          "name":  "Laura Diaz",
+                          "email":  "laura@example.com"
+                      }
+                  ],
+    "orders":  [
+                   {
+                       "id":  1001,
+                       "tenant_id":  "tenant_a",
+                       "customer_id":  1,
+                       "status":  "created",
+                       "created_at":  "2026-05-01T10:00:00Z",
+                       "items":  [
+                                     {
+                                         "product_id":  1,
+                                         "quantity":  1,
+                                         "unit_price":  4500000
+                                     },
+                                     {
+                                         "product_id":  2,
+                                         "quantity":  2,
+                                         "unit_price":  80000
+                                     }
+                                 ]
+                   },
+                   {
+                       "id":  1002,
+                       "tenant_id":  "tenant_a",
+                       "customer_id":  2,
+                       "status":  "confirmed",
+                       "created_at":  "2026-05-01T12:00:00Z",
+                       "items":  [
+                                     {
+                                         "product_id":  3,
+                                         "quantity":  1,
+                                         "unit_price":  250000
+                                     }
+                                 ]
+                   },
+                   {
+                       "id":  1003,
+                       "tenant_id":  "tenant_b",
+                       "customer_id":  3,
+                       "status":  "shipped",
+                       "created_at":  "2026-05-02T14:30:00Z",
+                       "items":  [
+                                     {
+                                         "product_id":  4,
+                                         "quantity":  2,
+                                         "unit_price":  1200000
+                                     },
+                                     {
+                                         "product_id":  6,
+                                         "quantity":  1,
+                                         "unit_price":  300000
+                                     }
+                                 ]
+                   },
+                   {
+                       "id":  1004,
+                       "tenant_id":  "tenant_b",
+                       "customer_id":  4,
+                       "status":  "created",
+                       "created_at":  "2026-05-03T09:15:00Z",
+                       "items":  [
+                                     {
+                                         "product_id":  5,
+                                         "quantity":  1,
+                                         "unit_price":  600000
+                                     }
+                                 ]
+                   },
+                   {
+                       "id":  1005,
+                       "tenant_id":  "tenant_c",
+                       "customer_id":  5,
+                       "status":  "confirmed",
+                       "created_at":  "2026-05-03T16:45:00Z",
+                       "items":  [
+                                     {
+                                         "product_id":  7,
+                                         "quantity":  1,
+                                         "unit_price":  15000000
+                                     },
+                                     {
+                                         "product_id":  8,
+                                         "quantity":  4,
+                                         "unit_price":  500000
+                                     }
+                                 ]
+                   }
+               ],
+    "deliveries":  [
+                       {
+                           "id":  5001,
+                           "tenant_id":  "tenant_a",
+                           "order_id":  1001,
+                           "status":  "pending",
+                           "address":  "Calle 123 #45-67",
+                           "scheduled_date":  "2026-05-05",
+                           "delivered_at":  null
+                       },
+                       {
+                           "id":  5002,
+                           "tenant_id":  "tenant_a",
+                           "order_id":  1002,
+                           "status":  "delivered",
+                           "address":  "Carrera 10 #20-30",
+                           "scheduled_date":  "2026-05-04",
+                           "delivered_at":  "2026-05-04T18:00:00Z"
+                       },
+                       {
+                           "id":  5003,
+                           "tenant_id":  "tenant_b",
+                           "order_id":  1003,
+                           "status":  "shipped",
+                           "address":  "Av 68 #50-20",
+                           "scheduled_date":  "2026-05-06",
+                           "delivered_at":  null
+                       },
+                       {
+                           "id":  5004,
+                           "tenant_id":  "tenant_b",
+                           "order_id":  1004,
+                           "status":  "pending",
+                           "address":  "Calle 80 #12-10",
+                           "scheduled_date":  "2026-05-07",
+                           "delivered_at":  null
+                       },
+                       {
+                           "id":  5005,
+                           "tenant_id":  "tenant_c",
+                           "order_id":  1005,
+                           "status":  "processing",
+                           "address":  "Zona Industrial Km 5",
+                           "scheduled_date":  "2026-05-08",
+                           "delivered_at":  null
+                       }
+                   ],
+    "inventory_movements":  [
+                                {
+                                    "id":  9001,
+                                    "quantity":  1,
+                                    "type":  "out",
+                                    "created_at":  "2026-05-01T10:05:00Z",
+                                    "tenant_id":  "tenant_a",
+                                    "product_id":  1
+                                },
+                                {
+                                    "id":  9002,
+                                    "quantity":  2,
+                                    "type":  "out",
+                                    "created_at":  "2026-05-01T10:05:00Z",
+                                    "tenant_id":  "tenant_a",
+                                    "product_id":  2
+                                },
+                                {
+                                    "id":  9003,
+                                    "quantity":  2,
+                                    "type":  "out",
+                                    "created_at":  "2026-05-02T14:35:00Z",
+                                    "tenant_id":  "tenant_b",
+                                    "product_id":  4
+                                },
+                                {
+                                    "id":  9004,
+                                    "quantity":  1,
+                                    "type":  "out",
+                                    "created_at":  "2026-05-03T16:50:00Z",
+                                    "tenant_id":  "tenant_c",
+                                    "product_id":  7
+                                }
+                            ]
 }

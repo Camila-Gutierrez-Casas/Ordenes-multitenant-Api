@@ -7,9 +7,21 @@ from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from orders import audit, services
-from orders.filters import DeliveryFilter, OrderFilter, ProductFilter
-from orders.models import Delivery, Order, Product
-from orders.serializers import DeliverySerializer, OrderSerializer, ProductSerializer
+from orders.filters import (
+    CustomerFilter,
+    DeliveryFilter,
+    InventoryMovementFilter,
+    OrderFilter,
+    ProductFilter,
+)
+from orders.models import Customer, Delivery, InventoryMovement, Order, Product
+from orders.serializers import (
+    CustomerSerializer,
+    DeliverySerializer,
+    InventoryMovementSerializer,
+    OrderSerializer,
+    ProductSerializer,
+)
 from tenants.api import TenantViewSet
 
 
@@ -24,9 +36,24 @@ class ProductViewSet(TenantViewSet):
     filterset_class = ProductFilter
 
 
+class CustomerViewSet(TenantViewSet):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
+    filterset_class = CustomerFilter
+
+
+class InventoryMovementViewSet(TenantViewSet):
+    """Solo lectura: los movimientos los crean las órdenes."""
+
+    http_method_names = ["get", "head", "options"]
+    queryset = InventoryMovement.objects.select_related("product")
+    serializer_class = InventoryMovementSerializer
+    filterset_class = InventoryMovementFilter
+
+
 class OrderViewSet(TenantViewSet):
     # Trae ítems y productos en 2 consultas fijas, sin importar cuántas órdenes haya.
-    queryset = Order.objects.prefetch_related("items__product")
+    queryset = Order.objects.select_related("customer").prefetch_related("items__product")
     serializer_class = OrderSerializer
     filterset_class = OrderFilter
 
@@ -95,6 +122,10 @@ class DeliveryViewSet(TenantViewSet):
         delivery = self.get_object()
         operation(delivery, self.request.user)
         return Response(self.get_serializer(delivery).data)
+
+    @action(detail=True, methods=["post"])
+    def prepare(self, request, pk=None):
+        return self._run(services.prepare_delivery)
 
     @action(detail=True, methods=["post"])
     def ship(self, request, pk=None):

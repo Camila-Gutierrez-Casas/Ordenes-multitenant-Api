@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from orders import services
-from orders.models import Delivery, Order, OrderItem, Product
+from orders.models import Customer, Delivery, InventoryMovement, Order, OrderItem, Product
 from tenants.api import TenantRelatedField
 
 
@@ -9,6 +9,20 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ["id", "sku", "name", "price", "stock"]
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Customer
+        fields = ["id", "name", "email"]
+
+
+class InventoryMovementSerializer(serializers.ModelSerializer):
+    sku = serializers.CharField(source="product.sku", read_only=True)
+
+    class Meta:
+        model = InventoryMovement
+        fields = ["id", "product", "sku", "type", "quantity", "reference", "created_at"]
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -23,6 +37,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
 
 class OrderSerializer(serializers.ModelSerializer):
+    customer = TenantRelatedField(queryset=Customer.objects.all())
+    customer_name = serializers.CharField(source="customer.name", read_only=True)
     items = OrderItemSerializer(many=True, required=False, max_length=100)
 
     class Meta:
@@ -30,8 +46,8 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "number",
+            "customer",
             "customer_name",
-            "customer_email",
             "status",
             "total",
             "created_at",

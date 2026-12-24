@@ -1,16 +1,16 @@
 import json
 import os
-from datetime import date
+from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from rest_framework.exceptions import APIException
 
-from orders import services
-from orders.models import Order, Product
+from orders import audit
+from orders.models import Customer, Delivery, InventoryMovement, Order, OrderItem, Product
 from tenants.models import Tenant, User
 
 
@@ -21,64 +21,126 @@ class Command(BaseCommand):
         parser.add_argument("path", nargs="?", default=settings.BASE_DIR / "data" / "data.json")
 
     def handle(self, *args, path, **options):
-        self.created = {"empresas": 0, "usuarios": 0, "productos": 0, "órdenes": 0}
+        self.created = Counter()
+        self.warnings = []
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            # utf-8-sig acepta el archivo con o sin la marca BOM que agrega Windows.
+            data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
             with transaction.atomic():
-                for row in data["tenants"]:
-                    self.load_tenant(row)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise CommandError(f"Archivo inválido, no se cargó nada: {exc!r}") from exc
-        except (ValidationError, APIException, Product.DoesNotExist) as exc:
+                self.load(data)
+        except KeyError as exc:
+            raise CommandError(f"Falta un campo o una referencia, no se cargó nada: {exc}") from exc
+        except (OSError, ValueError, TypeError, ArithmeticError, ValidationError) as exc:
             raise CommandError(f"Datos inválidos, no se cargó nada: {exc}") from exc
-        summary = ", ".join(f"{count} {name}" for name, count in self.created.items())
-        self.stdout.write(self.style.SUCCESS(f"Creados: {summary}."))
+        for warning in self.warnings:
+            self.stdout.write(self.style.WARNING(f"Aviso: {warning}"))
+        summary = ", ".join(f"{count} {kind}" for kind, count in self.created.items())
+        self.stdout.write(self.style.SUCCESS(f"Creados: {summary or 'nada nuevo'}."))
 
-    def load_tenant(self, row):
-        tenant = Tenant.objects.filter(slug=row["slug"]).first()
-        if tenant is None:
-            tenant = self.save(Tenant(slug=row["slug"], name=row["name"]), "empresas")
-        for username in row.get("users", []):
-            if not User.objects.filter(username=username).exists():
-                user = User(username=username, tenant=tenant)
-                # Sin DEMO_PASSWORD el usuario se crea, pero no puede iniciar sesión.
-                user.set_password(os.getenv("DEMO_PASSWORD") or None)
-                self.save(user, "usuarios")
-        for item in row.get("products", []):
-            if not Product.objects.filter(tenant=tenant, sku=item["sku"]).exists():
-                self.save(Product(tenant=tenant, **item), "productos")
-        for item in row.get("orders", []):
-            if not Order.objects.filter(tenant=tenant, number=item["number"]).exists():
-                self.load_order(tenant, item)
+    def load(self, data):
+        """Las claves son (empresa, id): una referencia a datos de otra empresa falla."""
+        tenants, products, customers, orders = {}, {}, {}, {}
+        for row in data["tenants"]:
+            tenants[row["id"]] = self.get_or_create(
+                "empresas", Tenant, {"slug": row["id"]}, name=row["name"]
+            )
+            self.create_demo_user(tenants[row["id"]])
+        for row in data["products"]:
+            products[row["tenant_id"], row["id"]] = self.get_or_create(
+                "productos",
+                Product,
+                {"tenant": tenants[row["tenant_id"]], "sku": row["sku"]},
+                name=row["name"],
+                price=row["price"],
+                stock=row["stock"],
+            )
+        for row in data["customers"]:
+            customers[row["tenant_id"], row["id"]] = self.get_or_create(
+                "clientes",
+                Customer,
+                {"tenant": tenants[row["tenant_id"]], "email": row["email"]},
+                name=row["name"],
+            )
 
-    def save(self, instance, kind):
-        instance.full_clean()
-        instance.save()
-        self.created[kind] += 1
+        delivery_status = {(r["tenant_id"], r["order_id"]): r["status"] for r in data["deliveries"]}
+        for row in data["orders"]:
+            key = (row["tenant_id"], row["id"])
+            orders[key] = self.load_order(
+                row, tenants[key[0]], customers, products, delivery_status.get(key)
+            )
+        for row in data["deliveries"]:
+            self.get_or_create(
+                "entregas",
+                Delivery,
+                {"order": orders[row["tenant_id"], row["order_id"]]},
+                tenant=tenants[row["tenant_id"]],
+                address=row["address"],
+                scheduled_date=row["scheduled_date"],
+                status=row["status"],
+                delivered_at=row["delivered_at"],
+            )
+        for row in data["inventory_movements"]:
+            self.get_or_create(
+                "movimientos",
+                InventoryMovement,
+                {"tenant": tenants[row["tenant_id"]], "reference": f"import-{row['id']}"},
+                product=products[row["tenant_id"], row["product_id"]],
+                type=row["type"],
+                quantity=row["quantity"],
+                created_at=row["created_at"],
+            )
+
+    def get_or_create(self, kind, model, lookup, **values):
+        """Como el de Django, pero valida antes de guardar."""
+        instance = model.objects.filter(**lookup).first()
+        if instance is None:
+            instance = model(**lookup, **values)
+            instance.full_clean()
+            instance.save()
+            self.created[kind] += 1
         return instance
 
-    def load_order(self, tenant, row):
-        """Usa los mismos servicios que la API: aplica las reglas y genera el historial."""
-        order = services.create_order(
-            tenant=tenant,
-            number=row["number"],
-            customer_name=row["customer_name"],
-            customer_email=row["customer_email"],
-            items=[
-                {
-                    "product": Product.objects.get(tenant=tenant, sku=item["sku"]),
-                    "quantity": item["quantity"],
-                }
-                for item in row["items"]
-            ],
-        )
-        if row.get("confirmed") or row.get("delivery"):
-            services.confirm_order(order)
-        if delivery := row.get("delivery"):
-            services.create_delivery(
-                tenant=tenant,
-                order=order,
-                address=delivery["address"],
-                scheduled_date=date.fromisoformat(delivery["scheduled_date"]),
+    def create_demo_user(self, tenant):
+        """data.json no trae usuarios: crea uno por empresa solo si hay DEMO_PASSWORD."""
+        password = os.getenv("DEMO_PASSWORD")
+        if password and not User.objects.filter(username=tenant.slug).exists():
+            User.objects.create_user(tenant.slug, password=password, tenant=tenant)
+            self.created["usuarios"] += 1
+
+    def load_order(self, row, tenant, customers, products, delivery_status):
+        """Guarda la orden como ya ocurrió: con su fecha y precios, y sin descontar stock."""
+        number = str(row["id"])
+        existing = Order.objects.filter(tenant=tenant, number=number).first()
+        if existing:
+            return existing
+        if not row["items"]:
+            raise ValueError(f"La orden {number} no tiene productos.")
+
+        status = row["status"]
+        if delivery_status in {"shipped", "delivered"} and status != delivery_status:
+            self.warnings.append(
+                f"la orden {number} venía '{status}', pero su entrega está '{delivery_status}'; "
+                f"se guarda como '{delivery_status}'."
             )
-        self.created["órdenes"] += 1
+            status = delivery_status
+
+        order = self.get_or_create(
+            "órdenes",
+            Order,
+            {"tenant": tenant, "number": number},
+            customer=customers[row["tenant_id"], row["customer_id"]],
+            status=status,
+            created_at=row["created_at"],
+            total=sum(Decimal(str(i["unit_price"])) * i["quantity"] for i in row["items"]),
+        )
+        for item in row["items"]:
+            line = OrderItem(
+                order=order,
+                product=products[row["tenant_id"], item["product_id"]],
+                quantity=item["quantity"],
+                unit_price=item["unit_price"],
+            )
+            line.full_clean()
+            line.save()
+        audit.record(order, "order.imported", status=status, source_status=row["status"])
+        return order

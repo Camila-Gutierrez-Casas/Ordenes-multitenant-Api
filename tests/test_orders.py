@@ -4,7 +4,7 @@ from threading import Barrier
 import pytest
 from django.db import connection
 
-from orders.models import Order, Product
+from orders.models import Customer, Order, Product
 
 
 def act(company, path):
@@ -61,7 +61,7 @@ def test_order_validation(andina):
     assert andina.order(items=[]).status_code == 400
     assert andina.order(items=[item, item]).status_code == 400
     assert andina.order(quantity=0).status_code == 400
-    assert andina.order(customer_email="no-es-correo").status_code == 400
+    assert andina.order(customer=None).status_code == 400
 
 
 def test_duplicate_number_does_not_take_stock_twice(andina):
@@ -72,9 +72,12 @@ def test_duplicate_number_does_not_take_stock_twice(andina):
 
 def test_edit_order(andina):
     url = f"/api/v1/orders/{andina.order().data['id']}/"
-    assert andina.api.patch(url, {"customer_name": "Otro"}).data["customer_name"] == "Otro"
+    other = andina.api.post(
+        "/api/v1/customers/", {"name": "Otro", "email": "otro@correo.example"}
+    ).data["id"]
+    assert andina.api.patch(url, {"customer": other}).data["customer_name"] == "Otro"
     assert andina.api.patch(url, {"items": []}, format="json").status_code == 400
-    assert andina.api.patch(url, {"status": "delivered"}).data["status"] == "pending"
+    assert andina.api.patch(url, {"status": "delivered"}).data["status"] == "created"
 
 
 def test_cancel_returns_stock_only_once(andina):
@@ -85,6 +88,8 @@ def test_cancel_returns_stock_only_once(andina):
     assert act(andina, f"orders/{order}/cancel").status_code == 409
     assert andina.api.delete(f"/api/v1/orders/{order}/").status_code == 204
     assert andina.stock() == 10
+    movements = andina.api.get("/api/v1/inventory-movements/?reference=OC-1").data["results"]
+    assert [(m["type"], m["quantity"]) for m in movements] == [("in", 2), ("out", 2)]
 
 
 def test_delete_order_rules(andina):
@@ -98,15 +103,17 @@ def test_delete_order_rules(andina):
 
 def test_full_delivery_flow(andina):
     order = andina.order().data["id"]
-    assert schedule(andina, order).status_code == 409  # Aún no está confirmada
-    act(andina, f"orders/{order}/confirm")
     delivery = schedule(andina, order).data["id"]
+    assert act(andina, f"deliveries/{delivery}/prepare").status_code == 409  # Sin confirmar
+    assert act(andina, f"deliveries/{delivery}/ship").status_code == 409
+    act(andina, f"orders/{order}/confirm")
     assert schedule(andina, order).status_code == 400  # Ya tiene entrega
 
     url = f"/api/v1/deliveries/{delivery}/"
     assert andina.api.patch(url, {"address": "Calle 2"}).data["address"] == "Calle 2"
     assert act(andina, f"deliveries/{delivery}/complete").status_code == 409
-    assert act(andina, f"deliveries/{delivery}/ship").data["status"] == "in_transit"
+    assert act(andina, f"deliveries/{delivery}/prepare").data["status"] == "processing"
+    assert act(andina, f"deliveries/{delivery}/ship").data["status"] == "shipped"
     assert act(andina, f"orders/{order}/cancel").status_code == 409
     assert andina.api.delete(url).status_code == 409
     done = act(andina, f"deliveries/{delivery}/complete").data
@@ -116,7 +123,10 @@ def test_full_delivery_flow(andina):
 
 def test_filters_and_summary(andina):
     andina.order("OC-1", quantity=1)
-    second = andina.order("OC-2", quantity=3, customer_name="Hotel Brisa").data["id"]
+    hotel = Customer.objects.create(
+        tenant=andina.tenant, name="Hotel Brisa", email="hotel@correo.example"
+    )
+    second = andina.order("OC-2", quantity=3, customer=hotel.pk).data["id"]
     act(andina, f"orders/{second}/confirm")
 
     def numbers(query):
@@ -130,7 +140,7 @@ def test_filters_and_summary(andina):
     assert andina.api.get("/api/v1/orders/?status=nada").status_code == 400
     assert andina.api.get("/api/v1/orders/summary/").data == [
         {"status": "confirmed", "orders": 1, "amount": "301.50"},
-        {"status": "pending", "orders": 1, "amount": "100.50"},
+        {"status": "created", "orders": 1, "amount": "100.50"},
     ]
 
 

@@ -3,7 +3,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from orders import audit
-from orders.models import Product
+from orders.models import Customer, Product
 from tenants.models import Tenant, User
 
 
@@ -16,7 +16,7 @@ def clean_state(settings):
 
 
 class Company:
-    """Una empresa con un usuario conectado y un producto con stock 10."""
+    """Una empresa con un usuario conectado y un cliente y un producto con stock 10."""
 
     def __init__(self, slug):
         self.tenant = Tenant.objects.create(slug=slug, name=slug.title())
@@ -24,14 +24,16 @@ class Company:
         self.product = Product.objects.create(
             tenant=self.tenant, sku="A-1", name="Teclado", price="100.50", stock=10
         )
+        self.customer = Customer.objects.create(
+            tenant=self.tenant, name="Cliente Uno", email="uno@correo.example"
+        )
         self.api = APIClient()
         self.api.force_authenticate(self.user)
 
     def order(self, number="OC-1", quantity=2, **extra):
         body = {
             "number": number,
-            "customer_name": "Cliente Uno",
-            "customer_email": "cliente@correo.example",
+            "customer": self.customer.pk,
             "items": [{"product": self.product.pk, "quantity": quantity}],
         } | extra
         return self.api.post("/api/v1/orders/", body, format="json")

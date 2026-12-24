@@ -3,7 +3,13 @@ from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from orders.views import DeliveryViewSet, OrderViewSet, ProductViewSet
+from orders.views import (
+    CustomerViewSet,
+    DeliveryViewSet,
+    InventoryMovementViewSet,
+    OrderViewSet,
+    ProductViewSet,
+)
 from tenants.api import LoginView
 
 
@@ -26,6 +32,8 @@ def ready(request):
 
 router = DefaultRouter()
 router.register("products", ProductViewSet, basename="product")
+router.register("customers", CustomerViewSet, basename="customer")
+router.register("inventory-movements", InventoryMovementViewSet, basename="movement")
 router.register("orders", OrderViewSet, basename="order")
 router.register("deliveries", DeliveryViewSet, basename="delivery")
 

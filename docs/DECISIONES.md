@@ -27,6 +27,12 @@ Al crear una orden se bloquean sus productos con `SELECT ... FOR UPDATE`. La seg
 
 Una vez creada, una orden no permite editar sus ítems: se cancela y se crea otra. Así el stock siempre cuadra, el historial es claro y el total se puede guardar. El precio se copia en la orden, porque el producto puede cambiar de precio después.
 
+## Movimientos de inventario
+
+Cada orden registra una salida de stock, y cada cancelación una entrada. Así se puede explicar por qué cambió el stock.
+
+**Límite:** editar el stock a mano en un producto todavía no genera un movimiento.
+
 ## Consulta optimizada
 
 - El listado de órdenes hace 4 consultas de datos, haya 1 orden o 20 en la página. Sin `prefetch_related` haría consultas extra por cada orden y producto (problema N+1). Una prueba lo comprueba.
@@ -42,7 +48,14 @@ El evento se escribe en MongoDB después de confirmar la transacción de Postgre
 
 ## Carga de datos
 
-Es un comando de Django. Usa los mismos servicios que la API, así que aplica las mismas reglas y genera historial. Descarté `loaddata` porque exige un formato propio, y una migración porque cargaría datos de ejemplo en producción.
+Es un comando de Django: valida cada registro, carga todo o nada y se puede repetir sin duplicar.
+
+- **Las órdenes del archivo ya ocurrieron.** Se guardan con su fecha, estado y precios originales, sin pasar por las reglas de una compra nueva.
+- **El stock del archivo se toma como el actual**, y las órdenes importadas no lo descuentan. Es una suposición: el archivo no lo aclara y sus movimientos de inventario solo cubren una parte de las órdenes.
+- **La orden 1002 es contradictoria:** viene `confirmed`, pero su entrega está `delivered`. Se guarda como `delivered`, el comando muestra un aviso y el estado original queda en el historial.
+- Una referencia a un producto, cliente u orden de otra empresa detiene la carga.
+
+Descarté `loaddata` porque exige un formato propio, y una migración porque cargaría datos de ejemplo en producción.
 
 ## Docker
 

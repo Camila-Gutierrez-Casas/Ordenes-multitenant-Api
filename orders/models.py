@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from tenants.models import Tenant
 
@@ -26,9 +27,24 @@ class Product(models.Model):
         return self.sku
 
 
+class Customer(models.Model):
+    tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT)
+    name = models.CharField(max_length=160)
+    email = models.EmailField()
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "email"], name="customer_email_per_tenant"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
 class Order(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pendiente"
+        CREATED = "created", "Creada"
         CONFIRMED = "confirmed", "Confirmada"
         SHIPPED = "shipped", "Enviada"
         DELIVERED = "delivered", "Entregada"
@@ -36,12 +52,11 @@ class Order(models.Model):
 
     tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT)
     number = models.CharField(max_length=40)
-    customer_name = models.CharField(max_length=160)
-    customer_email = models.EmailField()
-    status = models.CharField(max_length=12, choices=Status, default=Status.PENDING)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    status = models.CharField(max_length=12, choices=Status, default=Status.CREATED)
     # Se puede guardar porque los ítems no cambian después de crear la orden.
     total = models.DecimalField(max_digits=18, decimal_places=2)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -76,8 +91,9 @@ class OrderItem(models.Model):
 
 class Delivery(models.Model):
     class Status(models.TextChoices):
-        SCHEDULED = "scheduled", "Programada"
-        IN_TRANSIT = "in_transit", "En camino"
+        PENDING = "pending", "Pendiente"
+        PROCESSING = "processing", "En preparación"
+        SHIPPED = "shipped", "En camino"
         DELIVERED = "delivered", "Entregada"
         CANCELLED = "cancelled", "Cancelada"
 
@@ -85,7 +101,7 @@ class Delivery(models.Model):
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="delivery")
     address = models.CharField(max_length=255)
     scheduled_date = models.DateField()
-    status = models.CharField(max_length=12, choices=Status, default=Status.SCHEDULED)
+    status = models.CharField(max_length=12, choices=Status, default=Status.PENDING)
     delivered_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -93,3 +109,30 @@ class Delivery(models.Model):
 
     def __str__(self):
         return f"Entrega de {self.order_id}"
+
+
+class InventoryMovement(models.Model):
+    """Por qué cambió el stock: salidas por órdenes y entradas por cancelaciones."""
+
+    class Type(models.TextChoices):
+        IN = "in", "Entrada"
+        OUT = "out", "Salida"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    type = models.CharField(max_length=3, choices=Type)
+    quantity = models.PositiveIntegerField()
+    # Número de la orden, o "import-<id>" si viene de data.json.
+    reference = models.CharField(max_length=60)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="movement_quantity_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.type} {self.quantity} x {self.product_id}"

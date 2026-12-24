@@ -13,13 +13,18 @@ def foreign(caribe):
         "/api/v1/deliveries/",
         {"order": order, "address": "Calle 1", "scheduled_date": "2027-01-15"},
     ).data["id"]
-    return {"products": caribe.product.pk, "orders": order, "deliveries": delivery}
+    return {
+        "products": caribe.product.pk,
+        "customers": caribe.customer.pk,
+        "orders": order,
+        "deliveries": delivery,
+    }
 
 
-@pytest.mark.parametrize("resource", ["products", "orders", "deliveries"])
+@pytest.mark.parametrize("resource", ["products", "customers", "orders", "deliveries"])
 def test_other_tenant_data_is_invisible(andina, foreign, resource):
     url = f"/api/v1/{resource}/{foreign[resource]}/"
-    own = [andina.product.pk] if resource == "products" else []
+    own = {"products": [andina.product.pk], "customers": [andina.customer.pk]}.get(resource, [])
     assert [row["id"] for row in andina.api.get(f"/api/v1/{resource}/").data["results"]] == own
     for method in ("get", "put", "patch", "delete"):
         assert getattr(andina.api, method)(url).status_code == 404
@@ -30,6 +35,7 @@ def test_other_tenant_data_is_invisible(andina, foreign, resource):
     [
         "orders/{orders}/confirm/",
         "orders/{orders}/cancel/",
+        "deliveries/{deliveries}/prepare/",
         "deliveries/{deliveries}/ship/",
         "deliveries/{deliveries}/complete/",
     ],
@@ -51,9 +57,18 @@ def test_other_tenant_history_and_summary_are_hidden(
 def test_cannot_reference_other_tenant_records(andina, caribe, foreign):
     items = [{"product": caribe.product.pk, "quantity": 1}]
     assert andina.order(items=items).status_code == 400
+    assert andina.order(customer=caribe.customer.pk).status_code == 400
     delivery = {"order": foreign["orders"], "address": "X", "scheduled_date": "2027-01-15"}
     assert andina.api.post("/api/v1/deliveries/", delivery).status_code == 400
     assert caribe.stock() == 8
+
+
+def test_movements_are_private_and_read_only(andina, caribe):
+    caribe.order()
+    url = "/api/v1/inventory-movements/"
+    assert len(caribe.api.get(url).data["results"]) == 1
+    assert andina.api.get(url).data["results"] == []
+    assert caribe.api.post(url, {}).status_code == 405
 
 
 def test_tenant_in_body_is_ignored(andina, caribe):
